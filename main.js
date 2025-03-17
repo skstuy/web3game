@@ -46,18 +46,58 @@ function initGame() {
 
 // Create a new round with new colors
 function createNewRound() {
-  // Generate random colors
-  colors = [];
-  for (let i = 0; i < NUM_CIRCLES; i++) {
-    colors.push(generateRandomColor());
-  }
+  // Generate target color first
+  targetColor = generateRandomColor();
   
-  // Select a random color as the target
-  targetColor = colors[Math.floor(Math.random() * colors.length)];
+  // Generate distinct random colors for other circles
+  colors = [targetColor]; // Include target color in the array
+  
+  // Generate remaining unique colors
+  while (colors.length < NUM_CIRCLES) {
+    const newColor = generateRandomColor();
+    
+    // Only add the color if it's not too similar to existing colors
+    if (!colors.includes(newColor) && !isColorTooSimilar(newColor, targetColor)) {
+      colors.push(newColor);
+    }
+  }
   
   // Update UI with new colors
   updateTargetColor();
   createColorCircles();
+}
+
+// Check if two colors are too similar (basic implementation)
+function isColorTooSimilar(color1, color2) {
+  // If they're exactly the same, they're similar
+  if (color1 === color2) return true;
+  
+  // Convert hex to RGB and check similarity
+  const rgb1 = hexToRgb(color1);
+  const rgb2 = hexToRgb(color2);
+  
+  // Calculate color distance using a simple Euclidean distance
+  const distance = Math.sqrt(
+    Math.pow(rgb1.r - rgb2.r, 2) +
+    Math.pow(rgb1.g - rgb2.g, 2) +
+    Math.pow(rgb1.b - rgb2.b, 2)
+  );
+  
+  // Return true if the colors are too similar (threshold can be adjusted)
+  return distance < 30; // Lower threshold means colors need to be more different
+}
+
+// Convert hex color to RGB
+function hexToRgb(hex) {
+  // Remove # if present
+  hex = hex.replace('#', '');
+  
+  // Parse the hex values
+  const r = parseInt(hex.substring(0, 2), 16);
+  const g = parseInt(hex.substring(2, 4), 16);
+  const b = parseInt(hex.substring(4, 6), 16);
+  
+  return { r, g, b };
 }
 
 // Generate a random color in hex format
@@ -226,3 +266,5 @@ function startGame() {
 // Event listeners
 gameStartBtn.addEventListener('click', startGame);
 playAgainBtn.addEventListener('click', startGame);
+
+//use the ethers.min.js, update html to connect to viper contract - mr theiss examples
