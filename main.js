@@ -16,6 +16,8 @@ const circlesContainer = document.querySelector("#circles-container");
 // Game variables
 const GAME_DURATION = 30; // seconds
 const NUM_CIRCLES = 6;
+const MIN_CIRCLE_SIZE = 30; // pixels
+const MAX_CIRCLE_SIZE = 80; // pixels
 let gameTimer;
 let timeLeft;
 let score;
@@ -73,6 +75,45 @@ function updateTargetColor() {
   targetColorDisplay.style.backgroundColor = targetColor;
 }
 
+// Get random position that ensures the circle is fully visible
+function getRandomPosition(size) {
+  const containerRect = circlesContainer.getBoundingClientRect();
+  const maxX = containerRect.width - size;
+  const maxY = containerRect.height - size;
+  
+  return {
+    x: Math.floor(Math.random() * maxX),
+    y: Math.floor(Math.random() * maxY)
+  };
+}
+
+// Get random size for the circle
+function getRandomSize() {
+  return Math.floor(Math.random() * (MAX_CIRCLE_SIZE - MIN_CIRCLE_SIZE + 1)) + MIN_CIRCLE_SIZE;
+}
+
+// Check if circle overlaps with existing circles
+function checkOverlap(newCircle, existingCircles) {
+  for (const circle of existingCircles) {
+    const x1 = newCircle.x;
+    const y1 = newCircle.y;
+    const r1 = newCircle.size / 2;
+    
+    const x2 = circle.x;
+    const y2 = circle.y;
+    const r2 = circle.size / 2;
+    
+    // Calculate distance between circle centers
+    const distance = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+    
+    // Check if circles overlap
+    if (distance < (r1 + r2)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Create color circles for the current round
 function createColorCircles() {
   // Clear previous circles
@@ -82,10 +123,56 @@ function createColorCircles() {
   const shuffledColors = [...colors].sort(() => Math.random() - 0.5);
   
   // Create circles for each color
+  const placedCircles = [];
+  
   shuffledColors.forEach(color => {
     const circle = document.createElement('div');
     circle.className = 'color-circle';
+    
+    // Generate random size
+    const size = getRandomSize();
+    
+    // Try to find a non-overlapping position
+    let position;
+    let attempts = 0;
+    let maxAttempts = 50;
+    let positionFound = false;
+    
+    // Keep trying until we find a position or run out of attempts
+    while (!positionFound && attempts < maxAttempts) {
+      position = getRandomPosition(size);
+      
+      // Check if this position overlaps with existing circles
+      const newCircle = {
+        x: position.x,
+        y: position.y,
+        size: size
+      };
+      
+      if (!checkOverlap(newCircle, placedCircles)) {
+        positionFound = true;
+        placedCircles.push(newCircle);
+      }
+      
+      attempts++;
+    }
+    
+    // If we couldn't find a non-overlapping position, use the last one
+    if (!positionFound) {
+      position = getRandomPosition(size);
+      placedCircles.push({
+        x: position.x,
+        y: position.y,
+        size: size
+      });
+    }
+    
+    // Set circle styles
     circle.style.backgroundColor = color;
+    circle.style.width = `${size}px`;
+    circle.style.height = `${size}px`;
+    circle.style.left = `${position.x}px`;
+    circle.style.top = `${position.y}px`;
     
     // Add click event listener
     circle.addEventListener('click', () => handleCircleClick(color));
