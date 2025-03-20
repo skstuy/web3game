@@ -4,15 +4,24 @@
 // Default contract address (replace with your actual deployed contract address)
 let CONTRACT_ADDRESS = "0x994f1E9F9f48a2D6356BcB3A2b4D096f4c99a983"; // Example default address
 
+// Check for ethers at startup
+if (typeof ethers === 'undefined') {
+  console.error("CRITICAL ERROR: ethers library is not loaded");
+  alert("Ethereum library (ethers.js) is not loaded. Web3 features will not work properly.");
+}
+
 // Game web3 object
 class GameWeb3 {
   constructor() {
+    // Basic properties
     this.provider = null;
     this.signer = null;
     this.contract = null;
     this.abi = null;
     this.isConnected = false;
     this.playerAddress = null;
+    
+    // UI elements
     this.statusElement = document.createElement('div');
     this.statusElement.id = 'web3-status';
     this.playerScoreElement = document.createElement('div');
@@ -51,18 +60,120 @@ class GameWeb3 {
       window.ethereum.on('chainChanged', () => {
         window.location.reload(); // Reload the page to prevent any issues
       });
-      
-      // Try to connect if previously connected
-      try {
-        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
-        if (accounts.length > 0) {
-          await this.connect();
-        }
-      } catch (error) {
-        console.error("Failed to check for existing connection:", error);
-      }
     }
   }
+
+  // =====================
+  // WALLET CONNECTION METHODS 
+  // =====================
+  
+  // Connect to MetaMask wallet
+  async connectWallet() {
+    if (!window.ethereum) {
+      this.statusElement.textContent = 'MetaMask not installed';
+      alert('MetaMask is required to use this feature. Please install MetaMask and refresh the page.');
+      return false;
+    }
+    
+    try {
+      this.statusElement.textContent = 'Connecting to wallet...';
+      
+      // Request account access
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      this.playerAddress = accounts[0];
+      
+      // Use ethers v6 syntax
+      this.provider = new ethers.BrowserProvider(window.ethereum);
+      this.signer = await this.provider.getSigner();
+      
+      this.isConnected = true;
+      this.updateConnectionStatus();
+      
+      return true;
+    } catch (error) {
+      console.error("Wallet connection error:", error);
+      this.statusElement.textContent = `Wallet connection failed: ${error.message}`;
+      return false;
+    }
+  }
+  
+  // Handle wallet disconnection
+  handleDisconnect() {
+    this.isConnected = false;
+    this.playerAddress = null;
+    this.contract = null;
+    this.signer = null;
+    this.updateConnectionStatus();
+    this.playerScoreElement.style.display = 'none';
+    this.leaderboardElement.style.display = 'none';
+  }
+  
+  // Connect to wallet and then to contract
+  async connect() {
+    if (!this.abi) {
+      this.statusElement.textContent = 'ABI not loaded. Please refresh the page.';
+      return false;
+    }
+    
+    if (!CONTRACT_ADDRESS) {
+      this.statusElement.textContent = 'Contract address not set';
+      return false;
+    }
+    
+    // First connect to the wallet
+    const walletConnected = await this.connectWallet();
+    if (!walletConnected) return false;
+    
+    // Then connect to the contract
+    try {
+      return await this.connectToContract();
+    } catch (error) {
+      console.error("Contract connection error:", error);
+      this.statusElement.textContent = `Contract connection failed: ${error.message}`;
+      return false;
+    }
+  }
+  
+  // Connect to the contract (after wallet is connected)
+  async connectToContract() {
+    try {
+      this.statusElement.textContent = 'Verifying contract...';
+      
+      // Verify the contract exists by checking code at the address
+      const code = await this.provider.getCode(CONTRACT_ADDRESS);
+      if (code === '0x' || code === '0x0') {
+        this.statusElement.textContent = 'No contract at this address!';
+        return false;
+      }
+      
+      // Create contract instance
+      this.contract = new ethers.Contract(CONTRACT_ADDRESS, this.abi, this.signer);
+      
+      // Test a simple contract call to verify connection
+      try {
+        const owner = await this.contract.owner();
+        console.log("Contract owner:", owner);
+      } catch (callError) {
+        console.error("Contract call error:", callError);
+        this.statusElement.textContent = 'Contract call failed: ' + callError.message;
+        return false;
+      }
+      
+      // Load player data and leaderboard
+      await this.loadPlayerScore();
+      await this.loadLeaderboard();
+      
+      return true;
+    } catch (error) {
+      console.error("Error connecting to contract:", error);
+      this.statusElement.textContent = `Contract error: ${error.message}`;
+      return false;
+    }
+  }
+  
+  // =====================
+  // DATA LOADING METHODS
+  // =====================
 
   // Load ABI from external file or use the provided one
   async loadABI() {
@@ -273,215 +384,6 @@ class GameWeb3 {
     }
   }
 
-  // Create UI elements for web3 integration
-  createUI() {
-    // Create container
-    const web3Container = document.createElement('div');
-    web3Container.id = 'web3-container';
-    web3Container.classList.add('web3-container');
-    
-    // Create connect button
-    const connectButton = document.createElement('button');
-    connectButton.id = 'connect-button';
-    connectButton.textContent = 'Connect Wallet';
-    connectButton.addEventListener('click', () => this.connect());
-    
-    // Create a small display for the current contract address
-    const addressDisplay = document.createElement('div');
-    addressDisplay.style.fontSize = '12px';
-    addressDisplay.style.marginBottom = '10px';
-    addressDisplay.style.wordBreak = 'break-all';
-    addressDisplay.innerHTML = `<strong>Contract:</strong> <span title="${CONTRACT_ADDRESS}">${CONTRACT_ADDRESS.substring(0, 8)}...${CONTRACT_ADDRESS.substring(36)}</span>`;
-    
-    // Create leaderboard refresh button
-    const refreshButton = document.createElement('button');
-    refreshButton.id = 'refresh-leaderboard';
-    refreshButton.textContent = 'Refresh Leaderboard';
-    refreshButton.addEventListener('click', () => this.loadLeaderboard());
-    
-    // Style the elements
-    web3Container.style.cssText = `
-      position: fixed;
-      top: 10px;
-      right: 10px;
-      background-color: rgba(255, 255, 255, 0.8);
-      padding: 15px;
-      border-radius: 8px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-      z-index: 1000;
-      max-width: 300px;
-    `;
-    
-    this.statusElement.style.cssText = `
-      margin-bottom: 10px;
-      font-weight: bold;
-    `;
-    
-    this.playerScoreElement.style.cssText = `
-      margin-bottom: 10px;
-      display: none;
-    `;
-    
-    this.leaderboardElement.style.cssText = `
-      max-height: 300px;
-      overflow-y: auto;
-      margin-top: 10px;
-      display: none;
-    `;
-    
-    connectButton.style.cssText = `
-      background-color: #3498db;
-      color: white;
-      border: none;
-      padding: 8px 15px;
-      border-radius: 4px;
-      cursor: pointer;
-      margin-right: 5px;
-    `;
-    
-    refreshButton.style.cssText = `
-      background-color: #2ecc71;
-      color: white;
-      border: none;
-      padding: 8px 15px;
-      border-radius: 4px;
-      cursor: pointer;
-    `;
-    
-    // Assemble the UI
-    web3Container.appendChild(this.statusElement);
-    web3Container.appendChild(addressDisplay);
-    web3Container.appendChild(this.playerScoreElement);
-    web3Container.appendChild(connectButton);
-    web3Container.appendChild(refreshButton);
-    web3Container.appendChild(this.leaderboardElement);
-    
-    // Add to document when DOM is ready
-    if (document.body) {
-      document.body.appendChild(web3Container);
-    } else {
-      window.addEventListener('DOMContentLoaded', () => {
-        document.body.appendChild(web3Container);
-      });
-    }
-    
-    // Set initial status
-    this.statusElement.textContent = 'Not connected';
-  }
-
-  // Connect to MetaMask
-  async connect() {
-    if (!this.abi) {
-      this.statusElement.textContent = 'ABI not loaded. Please refresh the page.';
-      return false;
-    }
-    
-    if (!CONTRACT_ADDRESS) {
-      this.statusElement.textContent = 'Contract address not set';
-      return false;
-    }
-    
-    if (window.ethereum) {
-      try {
-        this.statusElement.textContent = 'Connecting...';
-        
-        // Request account access
-        const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-        this.playerAddress = accounts[0];
-        
-        // Check if we're using ethers v5 or v6
-        if (ethers.providers && ethers.providers.Web3Provider) {
-          // Ethers v5
-          this.provider = new ethers.providers.Web3Provider(window.ethereum);
-          this.signer = this.provider.getSigner();
-        } else {
-          // Ethers v6
-          this.provider = new ethers.BrowserProvider(window.ethereum);
-          this.signer = await this.provider.getSigner();
-        }
-        
-        // Verify the contract exists by checking code at the address
-        try {
-          this.statusElement.textContent = 'Verifying contract...';
-          let code;
-          if (this.provider.getCode) {
-            code = await this.provider.getCode(CONTRACT_ADDRESS);
-          } else {
-            code = await this.provider.getCode(CONTRACT_ADDRESS);
-          }
-          
-          if (code === '0x' || code === '0x0') {
-            this.statusElement.textContent = 'No contract at this address!';
-            return false;
-          }
-        } catch (verifyError) {
-          console.error("Error verifying contract:", verifyError);
-          this.statusElement.textContent = 'Error verifying contract: ' + verifyError.message;
-          return false;
-        }
-        
-        // Create contract instance
-        try {
-          this.contract = new ethers.Contract(CONTRACT_ADDRESS, this.abi, this.signer);
-        } catch (contractError) {
-          console.error("Error creating contract instance:", contractError);
-          this.statusElement.textContent = 'Error creating contract: ' + contractError.message;
-          return false;
-        }
-        
-        // Test a simple contract call to verify connection
-        try {
-          const owner = await this.contract.owner();
-          console.log("Contract owner:", owner);
-        } catch (callError) {
-          console.error("Contract call error:", callError);
-          this.statusElement.textContent = 'Contract call failed: ' + callError.message;
-          return false;
-        }
-        
-        this.isConnected = true;
-        this.updateConnectionStatus();
-        
-        // Load player data and leaderboard
-        await this.loadPlayerScore();
-        await this.loadLeaderboard();
-        
-        return true;
-      } catch (error) {
-        console.error("Connection error:", error);
-        this.statusElement.textContent = `Connection failed: ${error.message}`;
-        return false;
-      }
-    } else {
-      this.statusElement.textContent = 'MetaMask not installed';
-      alert('MetaMask is required to use this feature. Please install MetaMask and refresh the page.');
-      return false;
-    }
-  }
-
-  // Handle disconnection
-  handleDisconnect() {
-    this.isConnected = false;
-    this.playerAddress = null;
-    this.contract = null;
-    this.signer = null;
-    this.updateConnectionStatus();
-    this.playerScoreElement.style.display = 'none';
-    this.leaderboardElement.style.display = 'none';
-  }
-
-  // Update connection status UI
-  updateConnectionStatus() {
-    if (this.isConnected && this.playerAddress) {
-      const shortAddress = `${this.playerAddress.substring(0, 6)}...${this.playerAddress.substring(38)}`;
-      this.statusElement.textContent = `Connected: ${shortAddress}`;
-      this.statusElement.style.color = '#2ecc71'; // Green for connected
-    } else {
-      this.statusElement.textContent = 'Not connected';
-      this.statusElement.style.color = '#e74c3c'; // Red for disconnected
-    }
-  }
-
   // Load player's score
   async loadPlayerScore() {
     if (!this.isConnected || !this.contract || !this.playerAddress) return;
@@ -608,6 +510,118 @@ class GameWeb3 {
       console.error("Error submitting score:", error);
       this.statusElement.textContent = `Error: ${error.message}`;
       return false;
+    }
+  }
+
+  // =====================
+  // UI METHODS
+  // =====================
+  
+  // Create UI elements for web3 integration
+  createUI() {
+    // Create container
+    const web3Container = document.createElement('div');
+    web3Container.id = 'web3-container';
+    web3Container.classList.add('web3-container');
+    
+    // Create connect button
+    const connectButton = document.createElement('button');
+    connectButton.id = 'connect-button';
+    connectButton.textContent = 'Connect Wallet';
+    connectButton.addEventListener('click', () => this.connect());
+    
+    // Create a small display for the current contract address
+    const addressDisplay = document.createElement('div');
+    addressDisplay.style.fontSize = '12px';
+    addressDisplay.style.marginBottom = '10px';
+    addressDisplay.style.wordBreak = 'break-all';
+    addressDisplay.innerHTML = `<strong>Contract:</strong> <span title="${CONTRACT_ADDRESS}">${CONTRACT_ADDRESS.substring(0, 8)}...${CONTRACT_ADDRESS.substring(36)}</span>`;
+    
+    // Create leaderboard refresh button
+    const refreshButton = document.createElement('button');
+    refreshButton.id = 'refresh-leaderboard';
+    refreshButton.textContent = 'Refresh Leaderboard';
+    refreshButton.addEventListener('click', () => this.loadLeaderboard());
+    
+    // Style the elements
+    web3Container.style.cssText = `
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background-color: rgba(255, 255, 255, 0.8);
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      z-index: 1000;
+      max-width: 300px;
+    `;
+    
+    this.statusElement.style.cssText = `
+      margin-bottom: 10px;
+      font-weight: bold;
+    `;
+    
+    this.playerScoreElement.style.cssText = `
+      margin-bottom: 10px;
+      display: none;
+    `;
+    
+    this.leaderboardElement.style.cssText = `
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 10px;
+      display: none;
+    `;
+    
+    connectButton.style.cssText = `
+      background-color: #3498db;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-right: 5px;
+    `;
+    
+    refreshButton.style.cssText = `
+      background-color: #2ecc71;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+    `;
+    
+    // Assemble the UI
+    web3Container.appendChild(this.statusElement);
+    web3Container.appendChild(addressDisplay);
+    web3Container.appendChild(this.playerScoreElement);
+    web3Container.appendChild(connectButton);
+    web3Container.appendChild(refreshButton);
+    web3Container.appendChild(this.leaderboardElement);
+    
+    // Add to document when DOM is ready
+    if (document.body) {
+      document.body.appendChild(web3Container);
+    } else {
+      window.addEventListener('DOMContentLoaded', () => {
+        document.body.appendChild(web3Container);
+      });
+    }
+    
+    // Set initial status
+    this.statusElement.textContent = 'Not connected';
+  }
+
+  // Update connection status UI
+  updateConnectionStatus() {
+    if (this.isConnected && this.playerAddress) {
+      const shortAddress = `${this.playerAddress.substring(0, 6)}...${this.playerAddress.substring(38)}`;
+      this.statusElement.textContent = `Connected: ${shortAddress}`;
+      this.statusElement.style.color = '#2ecc71'; // Green for connected
+    } else {
+      this.statusElement.textContent = 'Not connected';
+      this.statusElement.style.color = '#e74c3c'; // Red for disconnected
     }
   }
 }
