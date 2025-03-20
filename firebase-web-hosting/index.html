@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Color Match Reaction Game</title>
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- Firebase SDK -->
+  <script type="module">
+    // Import the functions you need from the SDKs you need
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-app.js";
+    import { getFirestore } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-firestore.js";
+    import { getAuth } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-auth.js";
+    
+    // Your web app's Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyBuXmBk9zTMuYEcTilBraaDHhzLVwyeKto",
+      authDomain: "web3game-5d9aa.firebaseapp.com",
+      projectId: "web3game-5d9aa",
+      storageBucket: "web3game-5d9aa.firebasestorage.app",
+      messagingSenderId: "1050892386223",
+      appId: "1:1050892386223:web:12658c0945bc76afe4395a"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    
+    // Make Firebase services available globally
+    window.firebaseApp = app;
+    window.firebaseDB = db;
+    window.firebaseAuth = auth;
+  </script>
+  
+
+  <script src="./ethers.min.js"></script>
+  
+  <!-- Then load web3Integration.js as a regular script (not a module) -->
+  <script src="web3Integration.js"></script>
+
+  <!-- Style for blockchain elements -->
+  <style>
+    /* Blockchain integration styles */
+    .blockchain-info {
+      background-color: rgba(52, 152, 219, 0.1);
+      padding: 10px;
+      border-radius: 5px;
+      border-left: 4px solid #3498db;
+      margin-bottom: 20px;
+    }
+    
+    .submit-score-btn {
+      background-color: #3498db;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 20px;
+      transition: background-color 0.3s;
+    }
+    
+    .submit-score-btn:hover {
+      background-color: #2980b9;
+    }
+    
+    .submit-score-btn:disabled {
+      background-color: #bdc3c7;
+      cursor: not-allowed;
+    }
+    
+    .web3-container {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background-color: rgba(255, 255, 255, 0.9);
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      z-index: 1000;
+      max-width: 300px;
+      font-size: 14px;
+    }
+    
+    #leaderboard table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    
+    #leaderboard th, #leaderboard td {
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+    
+    #leaderboard th {
+      font-weight: bold;
+      border-bottom: 1px solid #ddd;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="gameStartDiv" class="screen">
+      <h1>Color Match</h1>
+      <p>Find and click the circle that matches the target color shown at the top.</p>
+      <p>Circles will appear randomly across the screen with different sizes!</p>
+      <p>You have 30 seconds to get as many correct matches as possible.</p>
+      <p class="blockchain-info">Your scores can be saved on the blockchain! Connect your wallet to compete on the leaderboard.</p>
+      <button id="gameStartBtn">Start Game</button>
+    </div>
+
+    <div id="gamePlayDiv" class="screen hidden">
+      <div id="game-header">
+        <div id="target-color">
+          <div id="target-color-display"></div>
+          <div>Target Color</div>
+        </div>
+        <div id="game-stats">
+          <div id="score">Score: <span id="scoreSpan">0</span></div>
+          <div id="timer">Time: <span id="timerSpan">30</span>s</div>
+        </div>
+      </div>
+      <div id="circles-container"></div>
+    </div>
+
+    <div id="gameEndDiv" class="screen hidden">
+      <h1>Game Over!</h1>
+      <p>You <span id="gameWinLoseSpan">scored</span> <span id="gameEndScoreSpan">0</span> points!</p>
+      <button id="playAgainBtn">Play Again</button>
+      <!-- Blockchain submit button will be added here dynamically -->
+    </div>
+  </div>
+  
+  <!-- Load main.js as a regular script (not a module) -->
+  <script src="main.js"></script>
+</body>
+</html>

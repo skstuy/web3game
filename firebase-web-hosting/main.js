@@ -1,5 +1,3 @@
-import './style.css';
-
 // Game elements
 const gameStartDiv = document.querySelector("#gameStartDiv");
 const gameStartBtn = document.querySelector("#gameStartBtn");
@@ -23,6 +21,19 @@ let timeLeft;
 let score;
 let targetColor;
 let colors = [];
+
+// Web3 instance for blockchain integration
+let gameWeb3;
+
+// Initialize web3 functionality
+function initWeb3() {
+  if (typeof GameWeb3 !== 'undefined') {
+    gameWeb3 = new GameWeb3();
+    gameWeb3.init();
+  } else {
+    console.error("GameWeb3 class not found!");
+  }
+}
 
 // Game initialization
 function initGame() {
@@ -252,19 +263,119 @@ function endGame() {
   // Update end game message
   gameWinLoseSpan.textContent = "scored";
   gameEndScoreSpan.textContent = score;
+  
+  // Add blockchain score submission to end game screen
+  if (score > 0) {
+    createLeaderboardSubmitButton();
+  }
 }
 
 // Start the game
 function startGame() {
+  console.log("Starting game..."); // Debug log
   gameStartDiv.classList.add('hidden');
   gameEndDiv.classList.add('hidden');
   gamePlayDiv.classList.remove('hidden');
   
+  // Remove any previous blockchain submit button if it exists
+  const submitScoreBtn = document.getElementById('submitScoreBtn');
+  if (submitScoreBtn) {
+    submitScoreBtn.remove();
+  }
+  
   initGame();
 }
 
-// Event listeners
-gameStartBtn.addEventListener('click', startGame);
-playAgainBtn.addEventListener('click', startGame);
+// Create a button to submit score to blockchain
+function createLeaderboardSubmitButton() {
+  // Check if button already exists
+  let submitScoreBtn = document.getElementById('submitScoreBtn');
+  
+  if (!submitScoreBtn) {
+    submitScoreBtn = document.createElement('button');
+    submitScoreBtn.id = 'submitScoreBtn';
+    submitScoreBtn.textContent = 'Submit Score to Leaderboard';
+    submitScoreBtn.classList.add('submit-score-btn');
+    
+    // Add click event to submit score
+    submitScoreBtn.addEventListener('click', async () => {
+      submitScoreBtn.disabled = true;
+      submitScoreBtn.textContent = 'Submitting...';
+      
+      try {
+        if (gameWeb3) {
+          const success = await gameWeb3.submitScore(score);
+          if (success) {
+            submitScoreBtn.textContent = 'Score Submitted!';
+            submitScoreBtn.style.backgroundColor = '#2ecc71';
+          } else {
+            submitScoreBtn.textContent = 'Not a High Score';
+            submitScoreBtn.style.backgroundColor = '#e74c3c';
+            // Re-enable after 3 seconds
+            setTimeout(() => {
+              submitScoreBtn.disabled = false;
+              submitScoreBtn.textContent = 'Submit Score to Leaderboard';
+              submitScoreBtn.style.backgroundColor = '#3498db';
+            }, 3000);
+          }
+        } else {
+          submitScoreBtn.textContent = 'Connection Error';
+          submitScoreBtn.style.backgroundColor = '#e74c3c';
+          // Re-enable after 3 seconds
+          setTimeout(() => {
+            submitScoreBtn.disabled = false;
+            submitScoreBtn.textContent = 'Submit Score to Leaderboard';
+            submitScoreBtn.style.backgroundColor = '#3498db';
+          }, 3000);
+        }
+      } catch (error) {
+        console.error("Error submitting score:", error);
+        submitScoreBtn.textContent = 'Error: Try Again';
+        submitScoreBtn.style.backgroundColor = '#e74c3c';
+        // Re-enable after 3 seconds
+        setTimeout(() => {
+          submitScoreBtn.disabled = false;
+          submitScoreBtn.textContent = 'Submit Score to Leaderboard';
+          submitScoreBtn.style.backgroundColor = '#3498db';
+        }, 3000);
+      }
+    });
+    
+    // Append to game end div
+    gameEndDiv.appendChild(submitScoreBtn);
+  }
+}
 
-//use the ethers.min.js, update html to connect to viper contract - mr theiss examples
+// Ensure we attach event listeners after DOM is fully loaded
+document.addEventListener('DOMContentLoaded', () => {
+  console.log("DOM fully loaded");
+  // Make sure all elements are properly selected
+  if (gameStartBtn) {
+    console.log("Start button found, attaching click handler");
+    gameStartBtn.addEventListener('click', startGame);
+  } else {
+    console.error("Start button not found!");
+  }
+  
+  if (playAgainBtn) {
+    console.log("Play again button found, attaching click handler");
+    playAgainBtn.addEventListener('click', startGame);
+  } else {
+    console.error("Play again button not found!");
+  }
+
+  // Initialize web3 integration
+  initWeb3();
+});
+
+// Also add immediate event handlers in case DOMContentLoaded has already fired
+if (gameStartBtn) {
+  gameStartBtn.addEventListener('click', startGame);
+}
+
+if (playAgainBtn) {
+  playAgainBtn.addEventListener('click', startGame);
+}
+
+// Initialize web3 when the script loads
+initWeb3();
