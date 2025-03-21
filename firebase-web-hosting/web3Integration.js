@@ -87,7 +87,8 @@ class GameWeb3 {
       this.signer = await this.provider.getSigner();
       
       this.isConnected = true;
-      this.updateConnectionStatus();
+      
+      // Don't call updateConnectionStatus here - we'll do it after contract connection
       
       return true;
     } catch (error) {
@@ -109,67 +110,74 @@ class GameWeb3 {
   }
   
   // Connect to wallet and then to contract
-  async connect() {
-    if (!this.abi) {
-      this.statusElement.textContent = 'ABI not loaded. Please refresh the page.';
-      return false;
-    }
-    
-    if (!CONTRACT_ADDRESS) {
-      this.statusElement.textContent = 'Contract address not set';
-      return false;
-    }
-    
-    // First connect to the wallet
-    const walletConnected = await this.connectWallet();
-    if (!walletConnected) return false;
-    
-    // Then connect to the contract
-    try {
-      return await this.connectToContract();
-    } catch (error) {
-      console.error("Contract connection error:", error);
-      this.statusElement.textContent = `Contract connection failed: ${error.message}`;
-      return false;
-    }
+  
+async connect() {
+  if (!this.abi) {
+    this.statusElement.textContent = 'ABI not loaded. Please refresh the page.';
+    return false;
   }
   
-  // Connect to the contract (after wallet is connected)
-  async connectToContract() {
-    try {
-      this.statusElement.textContent = 'Verifying contract...';
-      
-      // Verify the contract exists by checking code at the address
-      const code = await this.provider.getCode(CONTRACT_ADDRESS);
-      if (code === '0x' || code === '0x0') {
-        this.statusElement.textContent = 'No contract at this address!';
-        return false;
-      }
-      
-      // Create contract instance
-      this.contract = new ethers.Contract(CONTRACT_ADDRESS, this.abi, this.signer);
-      
-      // Test a simple contract call to verify connection
-      try {
-        const owner = await this.contract.owner();
-        console.log("Contract owner:", owner);
-      } catch (callError) {
-        console.error("Contract call error:", callError);
-        this.statusElement.textContent = 'Contract call failed: ' + callError.message;
-        return false;
-      }
-      
-      // Load player data and leaderboard
-      await this.loadPlayerScore();
-      await this.loadLeaderboard();
-      
-      return true;
-    } catch (error) {
-      console.error("Error connecting to contract:", error);
-      this.statusElement.textContent = `Contract error: ${error.message}`;
+  if (!CONTRACT_ADDRESS) {
+    this.statusElement.textContent = 'Contract address not set';
+    return false;
+  }
+  
+  // First connect to the wallet
+  const walletConnected = await this.connectWallet();
+  if (!walletConnected) return false;
+  
+  // Then connect to the contract
+  try {
+    const contractConnected = await this.connectToContract();
+    
+    // Ensure status is updated regardless of connection outcome
+    this.updateConnectionStatus();
+    
+    return contractConnected;
+  } catch (error) {
+    console.error("Contract connection error:", error);
+    this.statusElement.textContent = `Contract connection failed: ${error.message}`;
+    return false;
+  }
+}
+  
+async connectToContract() {
+  try {
+    this.statusElement.textContent = 'Verifying contract...';
+    
+    // Verify the contract exists by checking code at the address
+    const code = await this.provider.getCode(CONTRACT_ADDRESS);
+    if (code === '0x' || code === '0x0') {
+      this.statusElement.textContent = 'No contract at this address!';
       return false;
     }
+    
+    // Create contract instance
+    this.contract = new ethers.Contract(CONTRACT_ADDRESS, this.abi, this.signer);
+    
+    // Test a simple contract call to verify connection
+    try {
+      const owner = await this.contract.owner();
+      console.log("Contract owner:", owner);
+    } catch (callError) {
+      console.error("Contract call error:", callError);
+      this.statusElement.textContent = 'Contract call failed: ' + callError.message;
+      return false;
+    }
+
+    //this.updateConnectionStatus();
+    
+    // Load player data and leaderboard
+    await this.loadPlayerScore();
+    await this.loadLeaderboard();
+    
+    return true;
+  } catch (error) {
+    console.error("Error connecting to contract:", error);
+    this.statusElement.textContent = `Contract error: ${error.message}`;
+    return false;
   }
+}
   
   // =====================
   // DATA LOADING METHODS
@@ -588,9 +596,16 @@ class GameWeb3 {
       const shortAddress = `${this.playerAddress.substring(0, 6)}...${this.playerAddress.substring(38)}`;
       this.statusElement.textContent = `Connected: ${shortAddress}`;
       this.statusElement.style.color = '#2ecc71'; // Green for connected
+      
+      // Also update the visibility of other elements
+      this.playerScoreElement.style.display = 'block';
     } else {
       this.statusElement.textContent = 'Not connected';
       this.statusElement.style.color = '#e74c3c'; // Red for disconnected
+      
+      // Hide player-specific elements
+      this.playerScoreElement.style.display = 'none';
+      this.leaderboardElement.style.display = 'none';
     }
   }
 }

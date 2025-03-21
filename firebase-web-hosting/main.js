@@ -55,20 +55,29 @@ function initGame() {
   createNewRound();
 }
 
-// Create a new round with new colors
+// Create a new round with new colors that are more similar
 function createNewRound() {
   // Generate target color first
   targetColor = generateRandomColor();
+  const targetRgb = hexToRgb(targetColor);
   
-  // Generate distinct random colors for other circles
+  // Generate distinct random colors for other circles, but keep them somewhat similar
   colors = [targetColor]; // Include target color in the array
   
-  // Generate remaining unique colors
+  // Generate remaining similar but distinct colors
   while (colors.length < NUM_CIRCLES) {
-    const newColor = generateRandomColor();
+    // Create a similar color by applying small variations to the target color
+    const variation = 40; // Smaller number = more similar colors
     
-    // Only add the color if it's not too similar to existing colors
-    if (!colors.includes(newColor) && !isColorTooSimilar(newColor, targetColor)) {
+    // Apply random variations to each RGB component
+    const r = Math.max(0, Math.min(255, targetRgb.r + (Math.random() * variation * 2 - variation)));
+    const g = Math.max(0, Math.min(255, targetRgb.g + (Math.random() * variation * 2 - variation)));
+    const b = Math.max(0, Math.min(255, targetRgb.b + (Math.random() * variation * 2 - variation)));
+    
+    const newColor = rgbToHex(Math.round(r), Math.round(g), Math.round(b));
+    
+    // Only add if it's not too similar or too different
+    if (!colors.includes(newColor) && !isColorTooSimilar(newColor, targetColor) && !isColorTooDifferent(newColor, targetColor)) {
       colors.push(newColor);
     }
   }
@@ -78,7 +87,7 @@ function createNewRound() {
   createColorCircles();
 }
 
-// Check if two colors are too similar (basic implementation)
+// Check if two colors are too similar
 function isColorTooSimilar(color1, color2) {
   // If they're exactly the same, they're similar
   if (color1 === color2) return true;
@@ -95,7 +104,24 @@ function isColorTooSimilar(color1, color2) {
   );
   
   // Return true if the colors are too similar (threshold can be adjusted)
-  return distance < 30; // Lower threshold means colors need to be more different
+  return distance < 15; // Lower threshold = higher difficulty (colors need to be more different)
+}
+
+// Check if two colors are too different
+function isColorTooDifferent(color1, color2) {
+  // Convert hex to RGB and check similarity
+  const rgb1 = hexToRgb(color1);
+  const rgb2 = hexToRgb(color2);
+  
+  // Calculate color distance using a simple Euclidean distance
+  const distance = Math.sqrt(
+    Math.pow(rgb1.r - rgb2.r, 2) +
+    Math.pow(rgb1.g - rgb2.g, 2) +
+    Math.pow(rgb1.b - rgb2.b, 2)
+  );
+  
+  // Return true if the colors are too different
+  return distance > 100; // Higher threshold = higher difficulty (colors can't be too different)
 }
 
 // Convert hex color to RGB
@@ -113,12 +139,21 @@ function hexToRgb(hex) {
 
 // Generate a random color in hex format
 function generateRandomColor() {
-  const letters = '0123456789ABCDEF';
-  let color = '#';
-  for (let i = 0; i < 6; i++) {
-    color += letters[Math.floor(Math.random() * 16)];
-  }
-  return color;
+  // Base color components
+  const r = Math.floor(Math.random() * 256);
+  const g = Math.floor(Math.random() * 256);
+  const b = Math.floor(Math.random() * 256);
+  
+  // Convert to hex
+  return rgbToHex(r, g, b);
+}
+
+// Convert RGB to hex
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(x => {
+    const hex = x.toString(16);
+    return hex.length === 1 ? '0' + hex : hex;
+  }).join('');
 }
 
 // Update the target color display
@@ -239,8 +274,8 @@ function handleCircleClick(color) {
     score++;
     createNewRound();
   } else {
-    // Incorrect match - apply a small penalty
-    score = Math.max(0, score - 1);
+    // Incorrect match - no penalty
+    // Just keep the current score
   }
   
   updateUI();
