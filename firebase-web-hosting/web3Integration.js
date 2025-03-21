@@ -404,12 +404,12 @@ class GameWeb3 {
     }
   }
 
-  // Load the leaderboard
   async loadLeaderboard() {
     if (!this.isConnected || !this.contract) return;
     
     try {
-      this.leaderboardElement.textContent = 'Loading leaderboard...';
+      // Clear previous content completely before updating
+      this.leaderboardElement.innerHTML = 'Loading leaderboard...';
       this.leaderboardElement.style.display = 'block';
       
       // Get the number of scores first to confirm contract is working
@@ -428,6 +428,7 @@ class GameWeb3 {
       
       const [players, scores, timestamps] = await this.contract.getTopScores(10);
       
+      // Build the new HTML completely before assigning it
       let leaderboardHTML = '<h3>Leaderboard</h3><table style="width:100%; border-collapse: collapse;">';
       leaderboardHTML += '<tr><th style="text-align:left; padding:5px; border-bottom:1px solid #ddd;">Rank</th><th style="text-align:left; padding:5px; border-bottom:1px solid #ddd;">Player</th><th style="text-align:right; padding:5px; border-bottom:1px solid #ddd;">Score</th></tr>';
       
@@ -468,6 +469,7 @@ class GameWeb3 {
         leaderboardHTML = '<h3>Leaderboard</h3><p>No scores recorded yet</p>';
       }
       
+      // Set innerHTML once with the complete content
       this.leaderboardElement.innerHTML = leaderboardHTML;
     } catch (error) {
       console.error("Error loading leaderboard:", error);
@@ -543,61 +545,28 @@ class GameWeb3 {
     refreshButton.textContent = 'Refresh Leaderboard';
     refreshButton.addEventListener('click', () => this.loadLeaderboard());
     
-    // Style the elements
-    web3Container.style.cssText = `
-      position: fixed;
-      top: 10px;
-      right: 10px;
-      background-color: rgba(255, 255, 255, 0.8);
-      padding: 15px;
-      border-radius: 8px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-      z-index: 1000;
-      max-width: 300px;
-    `;
+    // Set styles through classes defined in CSS rather than inline styles
+    this.statusElement.id = 'web3-status';
+    this.playerScoreElement.id = 'player-score';
+    this.leaderboardElement.id = 'leaderboard';
     
-    this.statusElement.style.cssText = `
-      margin-bottom: 10px;
-      font-weight: bold;
-    `;
+    // Add a wrapper div for buttons to keep them together
+    const buttonWrapper = document.createElement('div');
+    buttonWrapper.style.display = 'flex';
+    buttonWrapper.style.gap = '5px';
+    buttonWrapper.style.marginBottom = '10px';
     
-    this.playerScoreElement.style.cssText = `
-      margin-bottom: 10px;
-      display: none;
-    `;
-    
-    this.leaderboardElement.style.cssText = `
-      max-height: 300px;
-      overflow-y: auto;
-      margin-top: 10px;
-      display: none;
-    `;
-    
-    connectButton.style.cssText = `
-      background-color: #3498db;
-      color: white;
-      border: none;
-      padding: 8px 15px;
-      border-radius: 4px;
-      cursor: pointer;
-      margin-right: 5px;
-    `;
-    
-    refreshButton.style.cssText = `
-      background-color: #2ecc71;
-      color: white;
-      border: none;
-      padding: 8px 15px;
-      border-radius: 4px;
-      cursor: pointer;
-    `;
+    connectButton.style.flex = '1';
+    refreshButton.style.flex = '1';
     
     // Assemble the UI
+    buttonWrapper.appendChild(connectButton);
+    buttonWrapper.appendChild(refreshButton);
+    
     web3Container.appendChild(this.statusElement);
     web3Container.appendChild(addressDisplay);
     web3Container.appendChild(this.playerScoreElement);
-    web3Container.appendChild(connectButton);
-    web3Container.appendChild(refreshButton);
+    web3Container.appendChild(buttonWrapper);
     web3Container.appendChild(this.leaderboardElement);
     
     // Add to document when DOM is ready
